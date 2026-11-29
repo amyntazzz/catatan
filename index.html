@@ -247,12 +247,12 @@ th{font-size:.78rem;color:var(--mute)}
 /* ====== ISI DUA BARIS INI (Supabase → Project Settings → API) ====== */
 var SUPABASE_URL='https://wnsazwafkcxlgyhrzhcf.supabase.co';
 var SUPABASE_KEY='sb_publishable_Mk_YWU0H47WKZParTGWPtw_0zUaKlHf';
-var TELEGRAM_BOT='seratmoneybot'; /* username bot dari BotFather, tanpa @ */
+var TELEGRAM_BOT='ISI_USERNAME_BOT'; /* username bot dari BotFather, tanpa @ */
 (function(){
 var sb=(window.supabase&&SUPABASE_URL.indexOf('http')===0)?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
 var $=function(i){return document.getElementById(i)};
-var KAT={out:['Makan & belanja','Listrik, air & internet','Transportasi','Cicilan & sewa','Pendidikan','Kesehatan','Hiburan'],in:['Gaji','Usaha','Bonus']};
-var IKON={'Makan & belanja':'🛒','Listrik, air & internet':'💡','Transportasi':'🚗','Cicilan & sewa':'🏠','Pendidikan':'📚','Kesehatan':'💊','Hiburan':'🎬','Lainnya':'📦','Gaji':'💼','Usaha':'🏪','Bonus':'🎁'};
+var KAT={out:['Makan','Belanja','Listrik','Transportasi','Cicilan','Pendidikan','Kesehatan','Hiburan'],in:['Gaji','Usaha','Bonus']};
+var IKON={'Makan':'🍽️','Belanja':'🛒','Listrik':'💡','Transportasi':'🚗','Cicilan':'🏠','Pendidikan':'📚','Kesehatan':'💊','Hiburan':'🎬','Lainnya':'📦','Gaji':'💼','Usaha':'🏪','Bonus':'🎁'};
 var WARNA=['var(--sun)','var(--ink)','#C9A66B','var(--out)','#4F8A8D','#9BC4C6','#8A6F4E','#D8B98A'];
 var rp=function(n){return 'Rp '+Math.round(n).toLocaleString('id-ID')};
 var rpk=function(n){return n>=1e6?'Rp '+(n/1e6).toFixed(1).replace('.',',')+' jt':rp(n)};

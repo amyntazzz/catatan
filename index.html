@@ -65,13 +65,12 @@ header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-
 .hero::after{width:220px;height:220px;right:130px;bottom:-130px}
 .hero>*{position:relative;z-index:1}
 .hero small{opacity:.8}
-.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid rgba(var(--hi),.22)}
-.total small{width:100%;font-weight:700;opacity:.85}
-.total b{font:800 clamp(1.6rem,6vw,2.2rem)/1.1 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
-.total span{font-size:.82rem;opacity:.8}
 .edit{border:1px solid rgba(var(--hi),.35);background:none;border-radius:99px;padding:4px 12px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--hink)}
 .edit:hover{background:rgba(var(--ring),.45)}
-.sform{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 16px}
+.shead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.shead small{font-weight:700;opacity:.85}
+.carry{margin:-6px 0 14px;font-size:.82rem;opacity:.85}
+.sform{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
 .sform input{flex:1;min-width:200px;max-width:420px;color:var(--ink)}
 .sform .btn{background:var(--hink);color:var(--pbg)}
 .big{font-size:clamp(2.4rem,9vw,4rem);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:2px 0 14px;word-break:break-word}
@@ -185,10 +184,10 @@ th{font-size:.78rem;color:var(--mute)}
 <div id="app">
 
 <section class="hero" aria-live="polite">
-  <div class="total"><small>Saldo dipegang saat ini</small><b id="total">Rp 0</b><span id="totalnote"></span><button type="button" class="edit" id="btnsaldo">Atur saldo awal</button></div>
-  <div class="sform" id="fsaldo" hidden><input id="isaldo" inputmode="numeric" placeholder="Uang yang sudah dipegang sebelum mencatat" aria-label="Saldo awal (Rp)" autocomplete="off"><button type="button" class="btn" id="ssaldo">Simpan saldo awal</button></div>
-  <small id="hlabel">Sisa uang bulan ini</small>
+  <div class="shead"><small id="hlabel">Saldo bulan ini</small><button type="button" class="edit" id="btnsaldo" title="Saldo awal dibawa ke bulan-bulan berikutnya">Atur saldo awal</button></div>
+  <div class="sform" id="fsaldo" hidden><input id="isaldo" inputmode="numeric" placeholder="Saldo awal sebelum catatan pertama" aria-label="Saldo awal (Rp)" autocomplete="off"><button type="button" class="btn" id="ssaldo">Simpan saldo awal</button></div>
   <div class="big" id="saldo">Rp 0</div>
+  <p class="carry" id="carry"></p>
   <div class="meter" aria-hidden="true"><i id="meter" style="width:0"></i></div>
   <p class="ratio" id="ratio"></p>
   <div class="pills">
@@ -247,7 +246,7 @@ th{font-size:.78rem;color:var(--mute)}
 /* ====== ISI DUA BARIS INI (Supabase → Project Settings → API) ====== */
 var SUPABASE_URL='https://wnsazwafkcxlgyhrzhcf.supabase.co';
 var SUPABASE_KEY='sb_publishable_Mk_YWU0H47WKZParTGWPtw_0zUaKlHf';
-var TELEGRAM_BOT='seratmoneybot'; /* username bot dari BotFather, tanpa @ */
+var TELEGRAM_BOT='ISI_USERNAME_BOT'; /* username bot dari BotFather, tanpa @ */
 (function(){
 var sb=(window.supabase&&SUPABASE_URL.indexOf('http')===0)?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
 var $=function(i){return document.getElementById(i)};
@@ -351,6 +350,11 @@ function agg(b){
   r.list.sort(function(a,c){return c.tanggal.localeCompare(a.tanggal)||(Number(c.dibuat)||0)-(Number(a.dibuat)||0)});
   return r;
 }
+function saldoBulan(b,r){
+  var aw=saldoAwal;
+  data.forEach(function(t){if(typeof t.tanggal!=='string'||t.tanggal.slice(0,7)>=b)return;var v=Number(t.jumlah)||0;aw+=(t.jenis==='in'?v:-v)});
+  return {awal:aw,akhir:aw+r.tin-r.tout};
+}
 function pcls(q){return q>100?'x':(q>=80?'w':'')}
 function tile(l,v,e){return '<div class="stat"><small>'+l+'</small><b>'+v+'</b><em>'+(e||'')+'</em></div>'}
 
@@ -358,15 +362,12 @@ function render(){
   var b=bulan,r=agg(b),pb=shift(b,-1),pv=agg(pb);
   if(kustom(jenis).join('|')+jenis!==sig){sig=kustom(jenis).join('|')+jenis;isiKat()}
   if(!$('bkat').options.length||bKustom().join('|')!==($('bkat').dataset.s||'')){isiB();$('bkat').dataset.s=bKustom().join('|')}
-  $('blabel').textContent=bln(b);$('hlabel').textContent='Sisa uang '+bln(b);
-  var ai=0,ao=0;
-  data.forEach(function(t){var v=Number(t.jumlah)||0;if(t.jenis==='in')ai+=v;else ao+=v});
-  var sd=saldoAwal+ai-ao;
-  $('total').textContent=(sd<0?'−':'')+rp(Math.abs(sd));
-  $('totalnote').textContent='Saldo awal '+rpk(saldoAwal)+' + pemasukan '+rpk(ai)+' − pengeluaran '+rpk(ao);
+  $('blabel').textContent=bln(b);$('hlabel').textContent='Saldo '+bln(b);
   var net=r.tin-r.tout,pct=r.tin?Math.min(100,Math.round(r.tout/r.tin*100)):(r.tout?100:0);
   $('tin').textContent=rp(r.tin);$('tout').textContent=rp(r.tout);
-  $('saldo').textContent=(net<0?'−':'')+rp(Math.abs(net));
+  var sl=saldoBulan(b,r);
+  $('saldo').textContent=(sl.akhir<0?'−':'')+rp(Math.abs(sl.akhir));
+  $('carry').textContent='Saldo awal bulan '+(sl.awal<0?'−':'')+rpk(Math.abs(sl.awal))+' + pemasukan '+rpk(r.tin)+' − pengeluaran '+rpk(r.tout);
   $('meter').style.width=pct+'%';
   $('ratio').textContent=r.tin?pct+'% dari pemasukan sudah terpakai':'Belum ada pemasukan bulan ini';
 
@@ -452,7 +453,7 @@ $('csv').onclick=function(){
     var RP='"Rp" #,##0;[Red]-"Rp" #,##0',PC='0%';
     function hdr(row){row.eachCell({includeEmpty:true},function(c){c.font={bold:true,color:{argb:'FF10282A'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF76ABAE'}};c.alignment={vertical:'middle',horizontal:'center',wrapText:true}});row.height=24}
     function nf(row,cols,f){cols.forEach(function(i){row.getCell(i).numFmt=f})}
-    var ai=0,ao=0;data.forEach(function(t){var v=Number(t.jumlah)||0;if(t.jenis==='in')ai+=v;else ao+=v});
+    var sl=saldoBulan(b,r);
 
     var s1=wb.addWorksheet('Ringkasan');
     s1.columns=[{width:38},{width:20},{width:44}];
@@ -468,11 +469,11 @@ $('csv').onclick=function(){
     s1.addRow(['Jumlah transaksi',r.n,r.items.length+' pengeluaran, '+(r.n-r.items.length)+' pemasukan']);
     [rIn,rOut,rNet,rAv].forEach(function(x){nf(x,[2],RP)});nf(rSv,[2],PC);
     s1.addRow([]);
-    hdr(s1.addRow(['Saldo keseluruhan','Nilai','Keterangan']));
-    var sA=s1.addRow(['Saldo awal',saldoAwal,'']);
-    var sI=s1.addRow(['Total pemasukan (semua bulan)',ai,'']);
-    var sO=s1.addRow(['Total pengeluaran (semua bulan)',ao,'']);
-    var sS=s1.addRow(['Saldo dipegang saat ini',{formula:'B'+sA.number+'+B'+sI.number+'-B'+sO.number,result:saldoAwal+ai-ao},'Saldo awal + pemasukan − pengeluaran']);
+    hdr(s1.addRow(['Saldo bulan ini','Nilai','Keterangan']));
+    var sA=s1.addRow(['Saldo awal bulan',sl.awal,'Saldo awal + selisih bulan-bulan sebelumnya']);
+    var sI=s1.addRow(['Pemasukan bulan ini',{formula:'B'+rIn.number,result:r.tin},'']);
+    var sO=s1.addRow(['Pengeluaran bulan ini',{formula:'B'+rOut.number,result:r.tout},'']);
+    var sS=s1.addRow(['Saldo akhir bulan (dibawa ke bulan berikutnya)',{formula:'B'+sA.number+'+B'+sI.number+'-B'+sO.number,result:sl.akhir},'Saldo awal bulan + pemasukan − pengeluaran']);
     [sA,sI,sO,sS].forEach(function(x){nf(x,[2],RP)});sS.font={bold:true};
     s1.addRow([]);
     var hr=s1.addRow(['Catatan bulan ini']);s1.mergeCells('A'+hr.number+':C'+hr.number);hdr(hr);

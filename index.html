@@ -251,7 +251,7 @@ var TELEGRAM_BOT='ISI_USERNAME_BOT'; /* username bot dari BotFather, tanpa @ */
 var sb=(window.supabase&&SUPABASE_URL.indexOf('http')===0)?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
 var $=function(i){return document.getElementById(i)};
 var KAT={out:['Makan','Belanja','Listrik','Transportasi','Cicilan','Pendidikan','Kesehatan','Hiburan'],in:['Gaji','Usaha','Bonus']};
-var IKON={'Makan':'🍽️','Belanja':'🛒','Listrik':'💡','Transportasi':'🚗','Cicilan':'🏠','Pendidikan':'📚','Kesehatan':'💊','Hiburan':'🎬','Lainnya':'📦','Gaji':'💼','Usaha':'🏪','Bonus':'🎁'};
+var IKON={'Makan':'🍽️','Belanja':'🛒','Listrik':'💡','Transportasi':'🚗','Cicilan':'🏠','Pendidikan':'📚','Kesehatan':'💊','Hiburan':'🎬','Lainnya':'📦','Gaji':'💼','Usaha':'🏪','Bonus':'🎁','Saldo bulan lalu':'💰'};
 var WARNA=['var(--sun)','var(--ink)','#C9A66B','var(--out)','#4F8A8D','#9BC4C6','#8A6F4E','#D8B98A'];
 var rp=function(n){return 'Rp '+Math.round(n).toLocaleString('id-ID')};
 var rpk=function(n){return n>=1e6?'Rp '+(n/1e6).toFixed(1).replace('.',',')+' jt':rp(n)};
@@ -339,22 +339,27 @@ function tab(l){$('v-catat').hidden=l;$('v-lap').hidden=!l;$('t-catat').setAttri
 $('t-catat').onclick=function(){tab(false)};$('t-lap').onclick=function(){tab(true)};
 
 function agg(b){
-  var r={tin:0,tout:0,per:{},pin:{},hari:{},n:0,items:[],list:[]};
+  var r={tin:0,tout:0,per:{},pin:{},hari:{},n:0,items:[],list:[],awal:0,carryIn:0,sisa:0};
   data.forEach(function(t){
     if(typeof t.tanggal!=='string'||t.tanggal.slice(0,7)!==b)return;
     var n=Number(t.jumlah)||0;r.n++;r.list.push(t);
     if(t.jenis==='in'){r.tin+=n;r.pin[t.kategori]=(r.pin[t.kategori]||0)+n}
     else{r.tout+=n;r.per[t.kategori]=(r.per[t.kategori]||0)+n;var d=+t.tanggal.slice(8,10);r.hari[d]=(r.hari[d]||0)+n;r.items.push(t)}
   });
+  var aw=saldoAwal,first='9999-99';
+  data.forEach(function(t){if(typeof t.tanggal!=='string')return;var m=t.tanggal.slice(0,7);if(m<first)first=m;if(m<b){var v=Number(t.jumlah)||0;aw+=(t.jenis==='in'?v:-v)}});
+  if(ym(now)<first)first=ym(now);
+  r.awal=aw;
+  if(aw>0&&b>first){
+    r.carryIn=aw;r.tin+=aw;r.pin['Saldo bulan lalu']=aw;
+    r.list.push({id:null,virtual:true,jenis:'in',jumlah:aw,kategori:'Saldo bulan lalu',tanggal:b+'-01',ket:'',dibuat:0});
+  }
+  r.sisa=aw-r.carryIn;
   r.items.sort(function(a,c){return c.jumlah-a.jumlah});
   r.list.sort(function(a,c){return c.tanggal.localeCompare(a.tanggal)||(Number(c.dibuat)||0)-(Number(a.dibuat)||0)});
   return r;
 }
-function saldoBulan(b,r){
-  var aw=saldoAwal;
-  data.forEach(function(t){if(typeof t.tanggal!=='string'||t.tanggal.slice(0,7)>=b)return;var v=Number(t.jumlah)||0;aw+=(t.jenis==='in'?v:-v)});
-  return {awal:aw,akhir:aw+r.tin-r.tout};
-}
+function saldoBulan(b,r){return {awal:r.awal,akhir:r.sisa+r.tin-r.tout}}
 function pcls(q){return q>100?'x':(q>=80?'w':'')}
 function tile(l,v,e){return '<div class="stat"><small>'+l+'</small><b>'+v+'</b><em>'+(e||'')+'</em></div>'}
 
@@ -367,7 +372,7 @@ function render(){
   $('tin').textContent=rp(r.tin);$('tout').textContent=rp(r.tout);
   var sl=saldoBulan(b,r);
   $('saldo').textContent=(sl.akhir<0?'−':'')+rp(Math.abs(sl.akhir));
-  $('carry').textContent='Saldo awal bulan '+(sl.awal<0?'−':'')+rpk(Math.abs(sl.awal))+' + pemasukan '+rpk(r.tin)+' − pengeluaran '+rpk(r.tout);
+  $('carry').textContent=r.carryIn>0?'Pemasukan sudah termasuk saldo bulan lalu '+rpk(r.carryIn)+' · pengeluaran '+rpk(r.tout):'Saldo awal bulan '+(sl.awal<0?'−':'')+rpk(Math.abs(sl.awal))+' + pemasukan '+rpk(r.tin)+' − pengeluaran '+rpk(r.tout);
   $('meter').style.width=pct+'%';
   $('ratio').textContent=r.tin?pct+'% dari pemasukan sudah terpakai':'Belum ada pemasukan bulan ini';
 
@@ -388,7 +393,7 @@ function render(){
   r.list.forEach(function(t){
     if(t.tanggal!==last){last=t.tanggal;h+='<li class="day">'+esc(new Date(t.tanggal+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'}))+'</li>'}
     var i=t.jenis==='in';
-    h+='<li class="tx"><div class="dot '+(i?'in':'out')+'" aria-hidden="true">'+(IKON[t.kategori]||'📦')+'</div><div class="m" title="'+esc((t.kategori||'')+(t.ket?' – '+t.ket:''))+'"><b>'+esc(t.kategori||'Lainnya')+'</b>'+(t.ket&&String(t.ket).trim().toLowerCase()!==String(t.kategori||'').trim().toLowerCase()?'<span class="ket">'+esc(t.ket)+'</span>':'')+'</div><div class="amt '+(i?'in':'out')+'">'+(i?'+':'−')+rp(t.jumlah)+'</div><button class="del" data-id="'+esc(t.id)+'" aria-label="Hapus transaksi">×</button></li>';
+    h+='<li class="tx"><div class="dot '+(i?'in':'out')+'" aria-hidden="true">'+(IKON[t.kategori]||'📦')+'</div><div class="m" title="'+esc((t.kategori||'')+(t.ket?' – '+t.ket:''))+'"><b>'+esc(t.kategori||'Lainnya')+'</b>'+(t.ket&&String(t.ket).trim().toLowerCase()!==String(t.kategori||'').trim().toLowerCase()?'<span class="ket">'+esc(t.ket)+'</span>':'')+'</div><div class="amt '+(i?'in':'out')+'">'+(i?'+':'−')+rp(t.jumlah)+'</div>'+(t.virtual?'':'<button class="del" data-id="'+esc(t.id)+'" aria-label="Hapus transaksi">×</button>')+'</li>';
   });
   $('daftar').innerHTML=h||'<li class="empty">Belum ada transaksi di bulan ini.</li>';
   laporan(b,r,pb,pv,ks);
@@ -398,7 +403,7 @@ function laporan(b,r,pb,pv,ks){
   var p=b.split('-'),dim=new Date(+p[0],+p[1],0).getDate(),cb=ym(now),el=b===cb?now.getDate():(b<cb?dim:0),avg=el?r.tout/el:0;
   var mxd=0,mxv=0;Object.keys(r.hari).forEach(function(d){if(r.hari[d]>mxv){mxv=r.hari[d];mxd=d}});
   var net=r.tin-r.tout,top=r.items[0];
-  var tl=[tile('Pemasukan',rp(r.tin)),tile('Pengeluaran',rp(r.tout),pv.tout?(r.tout>=pv.tout?'▲ ':'▼ ')+Math.abs(Math.round((r.tout-pv.tout)/pv.tout*100))+'% dari bulan lalu':''),
+  var tl=[tile('Pemasukan',rp(r.tin),r.carryIn>0?'termasuk saldo bulan lalu '+rpk(r.carryIn):''),tile('Pengeluaran',rp(r.tout),pv.tout?(r.tout>=pv.tout?'▲ ':'▼ ')+Math.abs(Math.round((r.tout-pv.tout)/pv.tout*100))+'% dari bulan lalu':''),
     tile('Selisih',(net<0?'−':'')+rp(Math.abs(net)),r.tin?(net>=0?'Sisa ':'Defisit ')+Math.abs(Math.round(net/r.tin*100))+'% dari pemasukan':''),
     tile('Rata-rata per hari',el?rp(avg):'–',el?'dari '+el+' hari':''),
     tile('Hari paling boros',mxv?'Tanggal '+mxd:'–',mxv?rp(mxv):''),
@@ -470,8 +475,8 @@ $('csv').onclick=function(){
     [rIn,rOut,rNet,rAv].forEach(function(x){nf(x,[2],RP)});nf(rSv,[2],PC);
     s1.addRow([]);
     hdr(s1.addRow(['Saldo bulan ini','Nilai','Keterangan']));
-    var sA=s1.addRow(['Saldo awal bulan',sl.awal,'Saldo awal + selisih bulan-bulan sebelumnya']);
-    var sI=s1.addRow(['Pemasukan bulan ini',{formula:'B'+rIn.number,result:r.tin},'']);
+    var sA=s1.addRow(['Saldo awal bulan',sl.awal,'Saldo akhir bulan sebelumnya (dicatat sebagai pemasukan Saldo bulan lalu tgl 1)']);
+    var sI=s1.addRow(['Pemasukan bulan ini (tanpa saldo bawaan)',{formula:'B'+rIn.number+'-'+r.carryIn,result:r.tin-r.carryIn},r.carryIn>0?'Saldo bulan lalu sudah dihitung di Saldo awal':'']);
     var sO=s1.addRow(['Pengeluaran bulan ini',{formula:'B'+rOut.number,result:r.tout},'']);
     var sS=s1.addRow(['Saldo akhir bulan (dibawa ke bulan berikutnya)',{formula:'B'+sA.number+'+B'+sI.number+'-B'+sO.number,result:sl.akhir},'Saldo awal bulan + pemasukan − pengeluaran']);
     [sA,sI,sO,sS].forEach(function(x){nf(x,[2],RP)});sS.font={bold:true};
